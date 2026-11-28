@@ -73,6 +73,7 @@ const Sources = {
   leds:     { url: '/api/leds',           every: 60000 },
   info:     { url: '/api/info',           every: 60000 },
   ssh:      { url: '/api/ssh-info',       every: Infinity },
+  rsched:   { url: '/api/reboot-schedule', every: 60000 },
   // the stock Xiaomi settings, read through the router's own web code
   wifiCfg:  { url: '/api/stock?a=wifi',    every: 60000 },
   hosts:    { url: '/api/stock?a=hosts',   every: 30000 },

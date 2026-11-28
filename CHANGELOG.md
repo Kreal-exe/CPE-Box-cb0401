@@ -14,6 +14,12 @@ Because the notes live in this file, Markdown headings work as-is — no
 `--cleanup=verbatim` needed on the tag. Everything up to the next `## vX.Y.Z`
 heading belongs to a version; use `##` for the subsections within it.
 
+## v1.0.15 — scheduled reboot
+
+## New
+
+- **Scheduled reboot** (Router → Scheduled reboot). Switch it on and add one or more times, each with its own days of the week - every day, weekdays, only Wednesday at 22:00, and so on. A fresh start makes the modem register again and pick up the cell and bands from scratch, which helps when it gets stuck on a weaker cell after days of uptime. The schedule runs on the router itself (crontab lines tagged `# cpebox-reboot`, rules kept in `/etc/crontabs/patches/reboot_schedule.json`), so the computer running the panel can be off. Times follow the router's own clock; the card shows that clock, warns when its timezone differs from yours or when it hasn't synced yet, and shows when the next reboot is due. A scheduled reboot is skipped while the router has been up for less than 15 minutes, so a clock jump after boot can't turn into a reboot loop. Switching it off keeps your times for next time. Requested in the issue tracker.
+
 ## v1.0.14 — real 5G PCI on the Connection card (cb0401 v1)
 
 ## Fixes

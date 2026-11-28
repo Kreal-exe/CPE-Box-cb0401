@@ -629,6 +629,24 @@
         <div class="msg" id="spoofMsg"></div>
       </div>
 
+      <div class="card span-12">
+        <div class="card-h"><div class="ico amber"><svg class="i"><use href="#i-history"/></svg></div><h2>Scheduled reboot</h2>
+          <div class="right"><span class="pill" id="rsPill">—</span></div></div>
+        <div class="toggle-row">
+          <div class="t"><b>Reboot on a schedule</b><small>A fresh start re-registers with the network and picks up the cell and bands again. Runs on the router itself - this computer can be off.</small></div>
+          <label class="switch"><input type="checkbox" id="rsOn" aria-label="Reboot on a schedule" disabled><span></span></label>
+        </div>
+        <div id="rsBody" hidden>
+          <div class="rs-rules" id="rsRules"></div>
+          <div class="actions" style="margin-top:12px"><button class="small" type="button" id="rsAdd"><svg class="i"><use href="#i-plus"/></svg>Add a time</button></div>
+        </div>
+        <div class="note" id="rsClock"><svg class="i"><use href="#i-info"/></svg><span id="rsClockText">Reading the router's clock…</span></div>
+        <div class="dirty-bar">
+          <span class="msg" id="rsMsg"></span>
+          <button class="primary" id="rsSave" disabled>Save</button>
+        </div>
+      </div>
+
       <div class="card span-6">
         <div class="card-h"><div class="ico"><svg class="i"><use href="#i-globe"/></svg></div><h2>Open on your phone</h2></div>
         <div id="sysAccess"><span class="skel"></span></div>

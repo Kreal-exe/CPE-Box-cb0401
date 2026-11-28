@@ -50,7 +50,7 @@ The Today and This month totals come from the modem itself (`mobile.flowstat.dai
 
 ![Network page](docs/network.png)
 
-**Router** — real-time CPU / memory / SoC temp / uptime, reboot, front-lights toggle, router name (mDNS/DNS `.local` name devices see), open-on-your-phone URLs, root-password change (see [Changing the root password](#changing-the-root-password) for why the naive way doesn't work), SSH copy-paste commands with the right compatibility flags, and a version-spoof button that lifts the stock updater's downgrade block (memory-only, reverts on reboot — see [Firmware downgrade & 5G band unlock](#firmware-downgrade--5g-band-unlock)).
+**Router** — real-time CPU / memory / SoC temp / uptime, reboot, scheduled reboot (times and days of the week, run by the router's own cron so the panel can be off), front-lights toggle, router name (mDNS/DNS `.local` name devices see), open-on-your-phone URLs, root-password change (see [Changing the root password](#changing-the-root-password) for why the naive way doesn't work), SSH copy-paste commands with the right compatibility flags, and a version-spoof button that lifts the stock updater's downgrade block (memory-only, reverts on reboot — see [Firmware downgrade & 5G band unlock](#firmware-downgrade--5g-band-unlock)).
 
 ![Router page](docs/router.png)
 

@@ -1,8 +1,8 @@
 'use strict';
-// System (health, lights, reboot, access, SSH, password, firmware), Speed
+// System (health, lights, reboot, reboot schedule, access, SSH, password, firmware), Speed
 // (speed test, ping & traceroute) and Console (raw commands).
 
-Views.system = { sources: ['health', 'leds', 'info', 'ssh', 'rname'] };
+Views.system = { sources: ['health', 'leds', 'info', 'ssh', 'rname', 'rsched'] };
 
 on('rname', d => {
   if (d && document.activeElement !== $('#routerName')) $('#routerName').value = d.name || '';
@@ -67,6 +67,188 @@ function waitForRouter() {
   };
   setTimeout(tick, 5000);
 }
+
+// ------------------------------------------------------ scheduled reboot ---
+// The rules live on the router (crontab + a JSON copy for this page), in the
+// router's own clock. Edits stay local until Save; while there are unsaved
+// edits, polls don't overwrite them.
+
+const RS_DAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']];
+const RS_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const RS = { enabled: false, rules: [], dirty: false, data: null, at: 0 };
+
+function rsDaysText(days) {
+  const set = new Set(days);
+  if (set.size === 7) return 'every day';
+  if (set.size === 5 && [1, 2, 3, 4, 5].every(d => set.has(d))) return 'on weekdays';
+  if (set.size === 2 && set.has(0) && set.has(6)) return 'at weekends';
+  if (!set.size) return '- pick at least one day';
+  return 'every ' + RS_DAYS.filter(([d]) => set.has(d)).map(([, n]) => n).join(', ');
+}
+
+// minutes east of UTC -> "UTC+03:00"; "+0300" -> 180
+function rsOffsetLabel(min) {
+  const s = min < 0 ? '-' : '+', a = Math.abs(min);
+  return `UTC${s}${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`;
+}
+function rsParseOffset(z) {
+  const m = /^([+-])(\d\d)(\d\d)$/.exec(z || '');
+  return m ? (m[1] === '-' ? -1 : 1) * (+m[2] * 60 + +m[3]) : null;
+}
+
+// The router's wall clock right now, as minutes into its week (Sunday 00:00
+// = 0), advanced by the time since it was read.
+function rsRouterWeekMinute() {
+  const d = RS.data;
+  const m = /(\d\d):(\d\d)/.exec((d && d.now || '').split(' ')[1] || '');
+  if (!m || d.weekday == null) return null;
+  const elapsed = Math.floor((Date.now() - RS.at) / 60000);
+  return (d.weekday * 1440 + +m[1] * 60 + +m[2] + elapsed) % 10080;
+}
+
+function rsNext(rules) {
+  const now = rsRouterWeekMinute();
+  if (now == null) return null;
+  let best = null;
+  for (const r of rules) {
+    const [h, m] = r.time.split(':').map(Number);
+    for (const d of r.days) {
+      let delta = (d * 1440 + h * 60 + m - now + 10080) % 10080;
+      if (delta === 0) delta = 10080;
+      if (best == null || delta < best.delta) best = { delta, day: d, time: r.time };
+    }
+  }
+  return best;
+}
+
+function rsFmtIn(min) {
+  const d = Math.floor(min / 1440), h = Math.floor(min % 1440 / 60), m = min % 60;
+  return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : `${m} min`;
+}
+
+function rsRenderRules() {
+  $('#rsRules').innerHTML = RS.rules.map((r, i) => `
+    <div class="rs-rule" data-i="${i}">
+      <input type="time" value="${esc(r.time)}" aria-label="Reboot time" required>
+      <div class="rs-days" role="group" aria-label="Days">${RS_DAYS.map(([d, n]) =>
+        `<button type="button" class="chip${r.days.includes(d) ? ' on' : ''}" data-d="${d}" aria-pressed="${r.days.includes(d)}">${n}</button>`).join('')}</div>
+      <button type="button" class="icon-btn" data-del title="Remove" aria-label="Remove this time"><svg class="i"><use href="#i-trash"/></svg></button>
+      <div class="rs-sum">${esc(r.time)} ${esc(rsDaysText(r.days))}</div>
+    </div>`).join('');
+}
+
+function rsRender() {
+  $('#rsOn').checked = RS.enabled;
+  $('#rsBody').hidden = !RS.enabled;
+  const d = RS.data;
+  const pill = $('#rsPill');
+  if (!d) { pill.textContent = '—'; pill.className = 'pill'; }
+  else if (!d.enabled) { pill.textContent = 'Off'; pill.className = 'pill'; }
+  else if (d.active === false) { pill.textContent = 'Not applied'; pill.className = 'pill warn'; }
+  else { pill.textContent = 'On'; pill.className = 'pill good'; }
+
+  // the router's clock, and whether it agrees with this device's timezone
+  const note = $('#rsClock');
+  let text = "Reading the router's clock…", warn = false;
+  if (d && d.now) {
+    const rOff = rsParseOffset(d.utc_offset), mine = -new Date().getTimezoneOffset();
+    const wm = rsRouterWeekMinute();
+    const clock = wm == null ? d.now : `${RS_NAMES[Math.floor(wm / 1440)]} ${String(Math.floor(wm % 1440 / 60)).padStart(2, '0')}:${String(wm % 60).padStart(2, '0')}`;
+    text = `Times are in the router's clock - it's ${clock} there now` + (rOff != null ? ` (${rsOffsetLabel(rOff)})` : '') + '.';
+    if (+d.now.slice(0, 4) < 2024) {
+      warn = true;
+      text = `The router's clock says ${d.now} - it hasn't synced the time yet, so a scheduled reboot would fire at the wrong moment. It syncs once it's online.`;
+    } else if (rOff != null && rOff !== mine) {
+      warn = true;
+      text += ` This device is on ${rsOffsetLabel(mine)}, so enter the times as the router's clock shows them.`;
+    }
+    const next = RS.enabled ? rsNext(RS.rules.filter(r => r.days.length && /^\d\d:\d\d$/.test(r.time))) : null;
+    if (next) text += ` Next reboot: ${RS_NAMES[next.day]} ${next.time}, in ${rsFmtIn(next.delta)}.`;
+  }
+  note.className = 'note' + (warn ? ' warn' : '');
+  $('svg use', note).setAttribute('href', warn ? '#i-alert' : '#i-info');
+  setText('rsClockText', text);
+}
+
+function rsChanged() {
+  RS.dirty = true;
+  $('#rsSave').disabled = false;
+  setMsg('rsMsg', 'Unsaved changes');
+  rsRenderRules();
+  rsRender();
+}
+
+on('rsched', (d, err) => {
+  $('#rsOn').disabled = !d;
+  if (err && !d) { setMsg('rsMsg', err.message, 'err'); return; }
+  if (!d) return;
+  RS.data = d; RS.at = Date.now();
+  if (!RS.dirty) {
+    RS.enabled = !!d.enabled;
+    RS.rules = arr(d.rules).map(r => ({ time: r.time, days: arr(r.days).slice() }));
+    const stale = d.enabled && d.active === false;
+    $('#rsSave').disabled = !stale;
+    if (stale) setMsg('rsMsg', "The router's crontab doesn't match these times - Save to write them again.", 'err');
+    else setMsg('rsMsg', d.enabled ? `Skipped if the router has been up for less than ${Math.round((d.min_uptime_sec || 900) / 60)} min.` : '');
+    rsRenderRules();
+  }
+  rsRender();
+});
+
+$('#rsOn').addEventListener('change', e => {
+  RS.enabled = e.target.checked;
+  if (RS.enabled && !RS.rules.length) RS.rules.push({ time: '04:00', days: [0, 1, 2, 3, 4, 5, 6] });
+  rsChanged();
+});
+$('#rsAdd').addEventListener('click', () => {
+  if (RS.rules.length >= 12) return toast('At most 12 reboot times', 'err');
+  RS.rules.push({ time: '04:00', days: [3] });
+  rsChanged();
+  const inputs = $$('#rsRules input[type=time]');
+  if (inputs.length) inputs[inputs.length - 1].focus();
+});
+$('#rsRules').addEventListener('click', e => {
+  const row = e.target.closest('.rs-rule');
+  if (!row) return;
+  const i = +row.dataset.i, r = RS.rules[i];
+  const chip = e.target.closest('[data-d]');
+  if (chip) {
+    const d = +chip.dataset.d;
+    r.days = r.days.includes(d) ? r.days.filter(x => x !== d) : [...r.days, d].sort((a, b) => a - b);
+  } else if (e.target.closest('[data-del]')) {
+    RS.rules.splice(i, 1);
+    if (!RS.rules.length) RS.enabled = false;
+  } else return;
+  rsChanged();
+});
+// keep focus in the time field while typing: update the model and summary only
+$('#rsRules').addEventListener('input', e => {
+  if (e.target.type !== 'time') return;
+  const row = e.target.closest('.rs-rule'), r = RS.rules[+row.dataset.i];
+  r.time = e.target.value;
+  RS.dirty = true;
+  $('#rsSave').disabled = false;
+  setMsg('rsMsg', 'Unsaved changes');
+  $('.rs-sum', row).textContent = `${r.time} ${rsDaysText(r.days)}`;
+  rsRender();
+});
+$('#rsSave').addEventListener('click', e => {
+  const bad = RS.rules.findIndex(r => !/^\d\d:\d\d$/.test(r.time) || !r.days.length);
+  if (RS.enabled && bad >= 0) return setMsg('rsMsg', `Time ${bad + 1}: set a time and at least one day`, 'err');
+  withBusy(e.currentTarget, async () => {
+    // switched off, a half-filled time is dropped rather than blocking the save
+    const rules = RS.enabled ? RS.rules : RS.rules.filter(r => /^\d\d:\d\d$/.test(r.time) && r.days.length);
+    const d = await api('/api/reboot-schedule', { enabled: RS.enabled, rules });
+    RS.dirty = false;
+    publish('rsched', d);
+    toast(d.enabled ? 'Reboot schedule saved on the router' : 'Scheduled reboot off');
+  }).then(() => {
+    // withBusy re-enables the button on the way out; nothing is left to save
+    if (!RS.dirty && !(RS.data && RS.data.enabled && RS.data.active === false)) $('#rsSave').disabled = true;
+  }).catch(err => { $('#rsSave').disabled = false; setMsg('rsMsg', err.message, 'err'); });
+});
+// the "now" and "next reboot" line ticks on while the tab is open
+setInterval(() => { if (RS.data && !$('#v-system').hidden) rsRender(); }, 30000);
 
 $('#pwBtn').addEventListener('click', e => {
   const password = $('#newPw').value;

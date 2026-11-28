@@ -798,6 +798,7 @@ func main() {
 	mux.HandleFunc("/api/uci-dump", handleUciDump)
 	mux.HandleFunc("/api/ssh-info", handleSSHInfo)
 	mux.HandleFunc("/api/reboot", requireMethod(http.MethodPost, handleReboot))
+	mux.HandleFunc("/api/reboot-schedule", handleRebootSchedule)
 	mux.HandleFunc("/api/spoof-version", requireMethod(http.MethodPost, handleSpoofVersion))
 	mux.HandleFunc("/api/root-password", requireMethod(http.MethodPost, handleSetRootPassword))
 	mux.HandleFunc("/api/wifi-scan", handleWifiScan)

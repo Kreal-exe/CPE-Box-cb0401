@@ -275,7 +275,7 @@ button.busy::after { content: ""; position: absolute; width: 15px; height: 15px;
 button.primary.busy::after { border-color: #fff; border-top-color: transparent; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-select, input[type=text], input[type=password], input[type=number], textarea {
+select, input[type=text], input[type=password], input[type=number], input[type=time], textarea {
   width: 100%; font: inherit; font-size: 13.5px; color: var(--text); background: var(--field);
   border: 1px solid var(--border); border-radius: 11px; padding: 9px 12px; outline: none; min-width: 0;
 }
@@ -614,3 +614,17 @@ a.button.ghost:hover { color: var(--text); background: var(--card-hi); border-co
 .lock-btn[data-tip]::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translate(-50%, 4px); padding: 5px 9px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 11.5px; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s, transform .12s; z-index: 5; }
 .lock-btn[data-tip]::before { content: ''; position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translate(-50%, 4px); border: 5px solid transparent; border-top-color: var(--text); border-bottom: 0; opacity: 0; transition: opacity .12s, transform .12s; pointer-events: none; z-index: 5; }
 .lock-btn[data-tip]:hover::after, .lock-btn[data-tip]:hover::before, .lock-btn[data-tip]:focus-visible::after, .lock-btn[data-tip]:focus-visible::before { opacity: 1; transform: translate(-50%, 0); }
+
+/* scheduled reboot: one row per time - time, days, remove */
+.rs-rules { display: grid; gap: 10px; margin-top: 6px; }
+.rs-rule { display: grid; grid-template-columns: 116px 1fr auto; gap: 8px 12px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--field); border: 1px solid var(--border); }
+.rs-rule input[type=time] { background: var(--card-hi); }
+.rs-days { display: grid; grid-template-columns: repeat(7, minmax(38px, 1fr)); gap: 6px; }
+.rs-days .chip { font-family: inherit; padding: 6px 0; }
+.rs-sum { grid-column: 2 / 3; font-size: 12px; color: var(--faint); }
+@media (max-width: 560px) {
+  .rs-rule { grid-template-columns: 1fr auto; }
+  .rs-rule [data-del] { grid-row: 1; grid-column: 2; }
+  .rs-days { grid-column: 1 / -1; grid-row: 2; }
+  .rs-sum { grid-column: 1 / -1; grid-row: 3; }
+}
